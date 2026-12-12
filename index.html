@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>インシデント相関マップ</title>
+<meta name="claude:search" content="セキュリティ事件のニュース記事を貼り付けると、Claudeが事件の種類（ランサムウェア、情報漏えい、サプライチェーン攻撃など）と攻撃の段階を読み取り、国内外の過去の主要事件と比べて位置づけを図で示すツール。系統マップ、攻撃段階の流れ図、共通点でつながる関連図、時系列と被害規模の比較、事件一覧を備える。サイバー攻撃ニュースの解説ダッシュボード、インシデント分類・比較ツール。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#eef0f7);--mut:light-dark(#4f576b,#a9b1c8);
+--zone:light-dark(#eef2ff,#10163a);--pan:light-dark(#ffffff,#0f1424);--line:light-dark(#d3d9ea,#2b3458);--grid:light-dark(#e4e8f2,#232b4b);
+--acc:light-dark(#1240e0,#8ea5ff);--strip:#1240e0;
+--f1:light-dark(#257de0,#338ced);--f2:light-dark(#f47230,#e76624);--f3:light-dark(#00b894,#00a888);--f4:light-dark(#f2a600,#d28e05);
+--f5:light-dark(#ee7fac,#e24d8b);--f6:light-dark(#008a17,#0aac23);--f7:light-dark(#6a4ce2,#9887ef);--f8:light-dark(#ec4647,#eb6263);--f0:light-dark(#8b90a0,#717896)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Space Grotesk","Noto Sans JP",system-ui,sans-serif;font-weight:600;line-height:1.2;margin:0}
+a{color:var(--acc)}
+p{margin:0 0 .8em}
+small{font-size:13px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin-inline:auto}
+.z{background:var(--zone)}
+.mut{color:var(--mut)}
+.scroll{overflow-x:auto}
+pre,code{overflow-wrap:anywhere}
+header{background:var(--strip);color:#fff;padding:22px max(5vw,16px) 24px}
+header .in{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05}
+header p{margin:.5em 0 0;max-width:62ch;color:#e3e9ff}
+.stats{display:flex;gap:28px;flex-wrap:wrap}
+.stats div{font-size:14px;color:#e3e9ff}
+.stats b{display:block;font:600 30px/1.1 "Space Grotesk",Inter,sans-serif;color:#fff}
+nav{background:var(--bg);border-bottom:1px solid var(--line);z-index:6}
+@media(min-width:900px){nav{position:sticky;top:0}}
+nav .scroll{display:flex;gap:2px;max-width:1240px;margin-inline:auto;padding:4px 0}
+nav .wrap{padding-inline:max(5vw,16px)}
+nav a{flex:none;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px}
+nav a:hover{background:var(--zone)}
+.sec-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:18px}
+.sec-h h2{font-size:clamp(24px,3vw,32px)}
+.sec-h p{margin:0;color:var(--mut);max-width:70ch}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,40px);align-items:start}
+@media(max-width:899px){.top{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:600;font-size:15px;margin:0 0 6px}
+textarea,input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:190px;resize:vertical;line-height:1.55}
+input[type=file]{padding:8px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--strip);border-color:var(--strip);color:#fff}
+button.pri:hover{background:#0d33b8}
+button:disabled{opacity:.55;cursor:not-allowed}
+.form{display:grid;gap:14px}
+.form h2{font-size:24px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,12em);gap:12px}
+@media(max-width:520px){.row2{grid-template-columns:minmax(0,1fr)}}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:14px;color:var(--mut);margin:0}
+#st{min-height:1.6em;margin:0;font-size:15px}
+#st.err{color:light-dark(#b3261e,#ff8a80)}
+.prog{height:6px;border-radius:3px;background:var(--grid);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.6vw,28px)}
+.card .meta{color:var(--mut);font-size:15px}
+.card h2{font-size:clamp(26px,3.2vw,36px);margin:.25em 0 .45em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:14px;background:var(--pan)}
+.sw{width:11px;height:11px;border-radius:50%;background:var(--c,var(--f0));flex:none;display:inline-block}
+.sev{display:inline-flex;align-items:center;gap:10px;font-size:14px;margin-bottom:12px}
+.sev span{display:inline-flex;gap:3px}
+.sev i{width:22px;height:8px;border-radius:4px;background:var(--grid)}
+.sev i.on{background:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 18px;margin:16px 0;padding:14px 0;border-block:1px solid var(--line)}
+.facts dt{font-size:13px;color:var(--mut)}
+.facts dd{margin:0;font-weight:600;line-height:1.4}
+.facts dd small{display:block;font-weight:400;color:var(--mut)}
+.lesson{background:var(--zone);border-radius:10px;padding:10px 14px}
+.lk{all:unset;cursor:pointer;font-weight:600;color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.lk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ipa{font-size:14px;color:var(--mut)}
+details{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.gl dt{font-weight:600;margin-top:8px}
+.gl dd{margin:0;color:var(--mut)}
+.gl p{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.src{font-size:14px;margin-top:10px}
+.src a{overflow-wrap:anywhere}
+.ai{font-size:13px;color:var(--mut);margin-top:10px}
+.stg-wrap{overflow-x:auto;padding-bottom:6px}
+.stg{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:14px}
+@media(max-width:1099px){.stg{grid-template-columns:repeat(8,minmax(168px,1fr))}}
+.stg li{position:relative;border:1px dashed var(--line);border-radius:12px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:6px}
+.stg li.on{border:2px solid var(--ink);background:var(--pan)}
+.stg li:not(:last-child)::after{content:"";position:absolute;right:-11px;top:20px;width:8px;height:8px;border-top:2px solid var(--mut);border-right:2px solid var(--mut);transform:rotate(45deg)}
+.stg h4{font-size:17px}
+.stg .sd{font-size:14px;line-height:1.5;margin:0;flex:1}
+.stg .na{color:var(--mut)}
+.stg .tac{color:var(--mut);font-size:12.5px;line-height:1.35}
+.peer{display:grid;gap:3px}
+.bar{display:block;height:6px;border-radius:3px;background:var(--grid);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mut);border-radius:3px}
+.on .bar i{background:var(--ink)}
+@media(max-width:600px){.stg{grid-template-columns:minmax(0,1fr)}.stg li:not(:last-child)::after{right:auto;left:22px;top:auto;bottom:-11px;transform:rotate(135deg)}}
+.tl{margin-top:22px}
+.tl h3{font-size:18px;margin-bottom:8px}
+.ev{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ev li{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:baseline;font-size:15px}
+.ev .who{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px;color:var(--mut)}
+.ev .who.d{border-color:var(--ink);color:var(--ink)}
+.span{display:inline-block;margin-top:8px;font-weight:600}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.fam{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px}
+.fam.on{border:2px solid var(--ink)}
+.fam h3{display:flex;align-items:center;gap:8px;font-size:18px}
+.fam h3 .n{margin-left:auto;font:600 15px Inter,sans-serif;color:var(--mut)}
+.fam>p{font-size:14px;color:var(--mut);margin:4px 0 8px;line-height:1.5}
+.cat{border-radius:10px;padding:8px;margin:0 -8px}
+.cat.on{background:var(--zone)}
+.cat .ch{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:15px}
+.cat .ch b{font-weight:600}
+.cat .ch .k{margin-left:auto;color:var(--mut);font-size:14px}
+.tag{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:var(--mut);white-space:nowrap}
+.dots{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px;min-height:24px}
+.dot{width:24px;height:24px;min-height:0;padding:0;border:0;background:none;border-radius:50%;display:inline-grid;place-items:center;cursor:pointer}
+.dot::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--pan)}
+.dot.u::before{border-radius:2px;transform:rotate(45deg);width:10px;height:10px}
+.dot.sim::before{box-shadow:0 0 0 2px var(--pan),0 0 0 3.5px var(--ink)}
+.dot.f{width:auto;padding:0 8px 0 4px;border-radius:999px;gap:6px;display:inline-flex;align-items:center;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600}
+.dot.f::before{width:14px;height:14px}
+.dot:hover::before{transform:scale(1.25)}.dot.u:hover::before{transform:rotate(45deg) scale(1.25)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:14px;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lg-c{width:12px;height:12px;border-radius:50%;background:var(--mut);display:inline-block}
+.lg-d{width:10px;height:10px;background:var(--mut);transform:rotate(45deg);display:inline-block;border-radius:2px}
+.lg-r{width:12px;height:12px;border-radius:50%;background:var(--pan);box-shadow:0 0 0 2px var(--pan),0 0 0 3.5px var(--ink);display:inline-block}
+.rel{position:relative;display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1fr) minmax(0,1.5fr);gap:14px 56px;align-items:center}
+.rel>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.rel .col{display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
+.rel .node{border:1px solid var(--line);background:var(--pan);border-radius:10px;padding:8px 11px;font-size:14px;line-height:1.4;text-align:left;min-height:44px;font-weight:400;width:100%}
+.rel .node b{display:block;font-weight:600;font-size:14.5px}
+.rel .node small{color:var(--mut)}
+.rel .attr small{display:block}
+.rel .fnode{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rel .fnode small{color:inherit;opacity:.8}
+.rel .inc{display:flex;gap:8px;align-items:flex-start}
+.rel .inc .sw{margin-top:5px}
+.rel .hl{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.rel path{fill:none;stroke:var(--mut);stroke-opacity:.45;stroke-width:1.5}
+.rel path.hl{stroke:var(--ink);stroke-opacity:1;stroke-width:2.2}
+@media(max-width:700px){.rel{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px 30px}.rel .c0{display:none}}
+.rank{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:8px}
+.rank button{width:100%;text-align:left;font-weight:400;display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,18%);gap:4px 16px;align-items:center;padding:10px 12px;min-height:44px}
+.rank .t{font-weight:600}
+.rank .why{grid-column:1/-1;font-size:13.5px;color:var(--mut)}
+.ai-rel{margin-top:18px}
+.ai-rel h3{font-size:18px;margin-bottom:6px}
+.ai-rel li{margin-bottom:6px}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:18px;color:var(--mut)}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:13px Inter,"Noto Sans JP",system-ui,sans-serif;fill:var(--mut)}
+svg .lbl{fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .lane{font-size:12px;fill:var(--ink);font-weight:600}
+svg .ax{stroke:var(--line);stroke-width:1}
+svg .gl{stroke:var(--grid);stroke-width:1}
+svg .rec{fill:var(--zone)}
+svg .pt{stroke:var(--pan);stroke-width:2}
+svg .pt.sim{stroke:var(--ink);stroke-width:2}
+svg .pt.f{stroke:var(--ink);stroke-width:3}
+svg .pt.o{fill:var(--mut);fill-opacity:.45;stroke-width:1.5}
+svg .hit{fill:transparent;cursor:pointer}
+svg .hit:focus-visible{outline:none;stroke:var(--acc);stroke-width:3}
+svg .lead{stroke:var(--ink);stroke-width:1}
+.c-1{--c:var(--f1);fill:var(--f1)}.c-2{--c:var(--f2);fill:var(--f2)}.c-3{--c:var(--f3);fill:var(--f3)}.c-4{--c:var(--f4);fill:var(--f4)}
+.c-5{--c:var(--f5);fill:var(--f5)}.c-6{--c:var(--f6);fill:var(--f6)}.c-7{--c:var(--f7);fill:var(--f7)}.c-8{--c:var(--f8);fill:var(--f8)}.c-0{--c:var(--f0);fill:var(--f0)}
+.scale{display:grid;gap:20px}
+.scale h3{font-size:17px;margin-bottom:2px}
+.scale .note{font-size:14.5px;margin:4px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;align-items:end}
+.ctl>div{flex:1 1 180px}
+.ctl>div.s{flex:2 1 240px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:8px 8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--zone)}
+tbody tr.cur{background:var(--zone);box-shadow:inset 3px 0 0 var(--ink)}
+td .t{font-weight:600;color:var(--ink);text-decoration:none}
+td .u{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-left:6px;color:var(--mut);white-space:nowrap}
+td .del{display:block;min-height:32px;padding:0 10px;font-size:13px;margin-top:6px}
+td .v{display:block;font-size:13px}
+td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+.nores{padding:16px 8px;color:var(--mut)}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px 36px}
+.about h3{font-size:18px;margin-bottom:8px}
+.about ol,.about ul{margin:0;padding-left:1.3em}
+.about li{margin-bottom:4px}
+.about table{font-size:14px}
+.about td,.about th{padding:6px 6px}
+footer{padding:22px max(5vw,16px);color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+#tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 11px;border-radius:9px;font-size:14px;line-height:1.45;max-width:290px;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s}
+#tip.v{opacity:1;transform:none}
+#tip b{display:block}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 5px}td .v{display:none}}
+@media(max-width:520px){.stats{gap:18px}.stats b{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="in">
+    <div>
+      <h1>インシデント相関マップ</h1>
+      <p>セキュリティ事件のニュースを貼り付けると、事件の種類と攻撃の段階を読み取り、国内外の主要な事件と比べた位置づけを図で示します。</p>
+    </div>
+    <div class="stats" id="stats" aria-live="polite">
+      <div><b id="n-seed">–</b>収録事例</div>
+      <div><b id="n-user">0</b>あなたの解析</div>
+      <div><b id="n-span">–</b>収録の対象期間</div>
+    </div>
+  </div>
+</header>
+<nav aria-label="セクション"><div class="wrap"><div class="scroll">
+  <a href="#analyze">記事を解析</a><a href="#stages">攻撃の段階</a><a href="#map">系統マップ</a><a href="#related">関連事例</a><a href="#time">時系列と規模</a><a href="#list">事件一覧</a><a href="#about">見方と出典</a>
+</div></div></nav>
+
+<main>
+<section class="band" id="analyze">
+  <div class="in top">
+    <form class="form" id="f" autocomplete="off">
+      <h2>記事を解析する</h2>
+      <div>
+        <label for="txt">記事の本文</label>
+        <textarea id="txt" placeholder="ニュース記事のページで本文を選択してコピーし、ここに貼り付けてください。"></textarea>
+      </div>
+      <div class="row2">
+        <div><label for="url">記事のURL（任意・記録用）</label><input id="url" type="url" inputmode="url" placeholder="https://"></div>
+        <div><label for="mode">解析の丁寧さ</label><select id="mode"><option value="default">標準</option><option value="complex">高精度（時間がかかる）</option></select></div>
+      </div>
+      <div id="imgRow" hidden>
+        <label for="img">または記事のスクリーンショット</label>
+        <input id="img" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+      </div>
+      <div class="btns">
+        <button class="pri" id="go" type="submit">解析する</button>
+        <button id="stop" type="button" hidden>停止</button>
+      </div>
+      <div class="prog" id="prog" hidden><i></i></div>
+      <p id="st" role="status" aria-live="polite"></p>
+      <p class="hint">このページは外部サイトを読み込めないため、URLだけでは解析できません。本文のコピーか、スクリーンショットを使ってください。解析にはあなたのClaudeの利用枠が使われます。解析結果（記事の本文は含みません）はこのページに保存され、このページを開ける人にも表示されます。</p>
+    </form>
+    <div id="card" class="card" aria-live="polite"><p class="mut">収録事例を読み込んでいます…</p></div>
+  </div>
+</section>
+
+<section class="band z" id="stages">
+  <div class="in">
+    <div class="sec-h"><h2>攻撃はどの段階まで進んだか</h2><p id="stg-sub">MITRE ATT&amp;CKの戦術を8段階にまとめた流れ図です。太枠が、この事件で報じられた段階です。</p></div>
+    <div class="stg-wrap"><ol class="stg" id="stg"></ol></div>
+    <div class="tl" id="evs"></div>
+  </div>
+</section>
+
+<section class="band" id="map">
+  <div class="in">
+    <div class="sec-h"><h2>系統マップ：事件の種類の中での位置</h2><p>9つの系統と16の種類に分けた地図です。点は1件の事件で、押すとその事件に切り替わります。</p></div>
+    <div class="map" id="mapg"></div>
+    <div class="legend"><span><i class="lg-c"></i>収録事例</span><span><i class="lg-d"></i>あなたが解析した記事</span><span><i class="lg-r"></i>表示中の事件に似ている事例</span><span>「IPA n位」：IPA「情報セキュリティ10大脅威 2026（組織）」での順位</span></div>
+  </div>
+</section>
+
+<section class="band z" id="related">
+  <div class="in">
+    <div class="sec-h"><h2>共通点でつながる事例</h2><p>表示中の事件と、攻撃者・侵入経路・種類・業種・製品が共通する収録事例を線で結んでいます。</p></div>
+    <div id="relw"></div>
+    <ol class="rank" id="rank"></ol>
+    <div class="ai-rel" id="airel" hidden></div>
+  </div>
+</section>
+
+<section class="band" id="time">
+  <div class="in two">
+    <div>
+      <div class="sec-h"><h2>時系列：いつ、どの系統の事件が起きたか</h2><p>横軸が発生時期、段が系統です。網かけは直近1年です。<span id="tl-note"></span></p></div>
+      <div class="chart" id="tline"></div>
+    </div>
+    <div>
+      <div class="sec-h"><h2>規模：被害の大きさの相対位置</h2><p>対数目盛です（目盛り1つで10倍）。灰色は全収録事例、色付きは同じ種類の事例です。</p></div>
+      <div class="scale" id="scale"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band z" id="list">
+  <div class="in">
+    <div class="sec-h"><h2>事件一覧</h2><p>行を押すと、その事件を上の図で表示します。</p></div>
+    <div class="ctl">
+      <div class="s"><label for="q">キーワード</label><input id="q" type="search" placeholder="例：ランサムウェア、病院、LockBit"></div>
+      <div><label for="ff">系統</label><select id="ff"><option value="">すべて</option></select></div>
+      <div><label for="fs">収録元</label><select id="fs"><option value="">すべて</option><option value="seed">収録事例</option><option value="user">あなたの解析</option></select></div>
+      <div><label for="so">並び順</label><select id="so"><option value="new">新しい順</option><option value="old">古い順</option><option value="sev">規模が大きい順</option><option value="sim">表示中の事件に似ている順</option></select></div>
+    </div>
+    <div class="scroll"><table id="tbl"><thead><tr><th>日付</th><th>事件</th><th>種類</th><th>規模</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" id="about">
+  <div class="in">
+    <div class="sec-h"><h2>見方と出典</h2><p>分類の枠組み、計算のしかた、データの注意点です。</p></div>
+    <div class="about">
+      <div>
+        <h3>系統と種類</h3>
+        <p>事件を「何が起きたか（被害の仕組み）」で9つの系統・16の種類に分けています。分類はこのツール独自のもので、IPA「情報セキュリティ10大脅威 2026（組織）」の項目と対応づけています。</p>
+        <div class="scroll"><table>
+          <thead><tr><th>系統</th><th>種類</th><th>IPA</th></tr></thead>
+          <tbody>
+            <tr><td>恐喝型</td><td>ランサムウェア／データ窃取型恐喝（ノーウェアランサム）</td><td>1位</td></tr>
+            <tr><td>サプライチェーン型</td><td>ソフトウェア経由の攻撃／委託先・取引先経由</td><td>2位</td></tr>
+            <tr><td>窃取・諜報型</td><td>不正アクセスによる情報漏えい／標的型攻撃・サイバー諜報</td><td>5位（標的型）</td></tr>
+            <tr><td>脆弱性悪用型</td><td>脆弱性の大規模悪用</td><td>4位</td></tr>
+            <tr><td>だまし・金銭窃取型</td><td>フィッシング・アカウント乗っ取り／ビジネスメール詐欺／暗号資産の窃取</td><td>10位（BEC）</td></tr>
+            <tr><td>内部・ミス型</td><td>内部不正／設定ミス・紛失・誤送信</td><td>7位（内部不正）</td></tr>
+            <tr><td>AI関連</td><td>AI関連のリスク</td><td>3位</td></tr>
+            <tr><td>妨害・破壊型</td><td>DDoS攻撃／破壊・インフラ妨害</td><td>9位（DDoS）</td></tr>
+            <tr><td>攻撃以外の障害</td><td>攻撃以外の大規模障害</td><td>–</td></tr>
+          </tbody>
+        </table></div>
+        <p class="mut" style="margin-top:8px">侵入経路がVPNなどのリモート接続機器なら8位、国家の関与やハクティビストが指摘される事件なら6位にも対応づけます。</p>
+      </div>
+      <div>
+        <h3>攻撃の段階</h3>
+        <p>米MITREが公開する攻撃手法の体系「ATT&amp;CK」（Enterprise版）の戦術を8段階にまとめ、攻撃後の「恐喝・悪用」を加えています。ATT&amp;CKは2026年4月のv19で「Defense Evasion」が「Stealth」と「Defense Impairment」に分かれ、15戦術になりました。実際の攻撃は順番どおりとは限らず、段階を行き来します。</p>
+        <div class="scroll"><table>
+          <thead><tr><th>段階</th><th>ATT&amp;CKの戦術</th></tr></thead>
+          <tbody>
+            <tr><td>下調べ・準備</td><td>Reconnaissance (TA0043)、Resource Development (TA0042)</td></tr>
+            <tr><td>侵入</td><td>Initial Access (TA0001)</td></tr>
+            <tr><td>足場づくり</td><td>Execution (TA0002)、Persistence (TA0003)、Stealth (TA0005)、Defense Impairment (TA0112)</td></tr>
+            <tr><td>権限の奪取</td><td>Privilege Escalation (TA0004)、Credential Access (TA0006)</td></tr>
+            <tr><td>内部探索・横展開</td><td>Discovery (TA0007)、Lateral Movement (TA0008)</td></tr>
+            <tr><td>情報の持ち出し</td><td>Collection (TA0009)、Command and Control (TA0011)、Exfiltration (TA0010)</td></tr>
+            <tr><td>被害の発生</td><td>Impact (TA0040)</td></tr>
+            <tr><td>恐喝・悪用</td><td>ATT&amp;CKの範囲外（このツールで追加）</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div>
+        <h3>IPA 情報セキュリティ10大脅威 2026（組織）</h3>
+        <ol>
+          <li>ランサム攻撃による被害</li>
+          <li>サプライチェーンや委託先を狙った攻撃</li>
+          <li>AIの利用をめぐるサイバーリスク（初選出）</li>
+          <li>システムの脆弱性を悪用した攻撃</li>
+          <li>機密情報を狙った標的型攻撃</li>
+          <li>地政学的リスクに起因するサイバー攻撃（情報戦を含む）</li>
+          <li>内部不正による情報漏えい等</li>
+          <li>リモートワーク等の環境や仕組みを狙った攻撃</li>
+          <li>DDoS攻撃（分散型サービス妨害攻撃）</li>
+          <li>ビジネスメール詐欺</li>
+        </ol>
+        <p class="mut" style="margin-top:8px">2026年1月29日公表。2025年に起きた事件をもとに選考会の投票で決まった順位です。</p>
+        <h3 style="margin-top:18px">規模（1〜5）の目安</h3>
+        <ul>
+          <li><b>5 社会・国家規模</b>：全国的・国際的なインフラや産業の停止、1億件超の漏えい、1,000億円超の被害、数千組織への波及</li>
+          <li><b>4 大規模</b>：大企業や重要機関が数週間以上停止、1,000万件超の漏えい、100億円超の被害</li>
+          <li><b>3 中規模</b>：数日〜数週間の停止、10万〜1,000万件の漏えい、数億円規模の被害</li>
+          <li><b>2 限定的</b>：数日未満の停止、10万件未満の漏えい</li>
+          <li><b>1 軽微</b>：影響がごく小さい</li>
+        </ul>
+      </div>
+      <div>
+        <h3>「似ている」の計算</h3>
+        <p>共通点ごとに点数を足し、点数の高い順に並べています。攻撃者が同じ 4点、種類が同じ 3点（ほかに当てはまる種類が重なれば1.5点、系統だけ同じなら1点）、製品・脆弱性が同じ 3点、侵入経路が同じ 2点、攻撃段階の重なり 最大2点、業種が同じ 1点、発生時期が1年以内 0.5点、攻撃者の種類が同じ 0.5点です。攻撃者・種類・系統・製品・侵入経路・業種のいずれかが共通する事例だけを並べます。</p>
+        <h3 style="margin-top:18px">注意点</h3>
+        <ul>
+          <li>収録事例は国内外の主要な事件を選んだもので、発生件数の統計ではありません。系統ごとの件数は起きやすさを表しません。</li>
+          <li>収録事例は、公式発表や報道で事実を確かめられたものに限っています。確かめられなかった人数・金額・攻撃者名などは「記載なし」として空欄にしています。各事件の「出典で確認した内容」で確認の範囲を読めます。</li>
+          <li>人数・停止日数・金額は公式発表や報道の値で、後から修正されることがあります。金額は1ドル=150円、1ポンド=190円、1ユーロ=160円、1豪ドル=100円で円に換算した概算です。</li>
+          <li>記事の解析はClaudeによる自動処理で、誤りを含むことがあります。重要な判断の前には元の記事と公式発表を確認してください。</li>
+          <li>解析結果はこのページの保存領域に保存され、このページを共有した相手にも表示されます。記事の本文そのものは保存しません。</li>
+        </ul>
+        <h3 style="margin-top:18px">枠組みの出典</h3>
+        <ul>
+          <li><a href="https://www.ipa.go.jp/security/10threats/10threats2026.html">IPA「情報セキュリティ10大脅威 2026」</a></li>
+          <li><a href="https://attack.mitre.org/resources/updates/updates-april-2026/">MITRE ATT&amp;CK「Updates - April 2026」（v19）</a></li>
+          <li><a href="https://attack.mitre.org/tactics/enterprise/">MITRE ATT&amp;CK「Enterprise Tactics」</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="in">収録事例は公開情報（公式発表・報道）をもとに作成し、事例ごとに出典を付けています。数値は公表時点の値で、その後更新されている場合があります。記事の解析結果はAIによるもので、誤りを含むことがあります。</div></footer>
+<div id="tip" role="tooltip"></div>
+<script src="app.js"></script>
+</body>
+</html>
