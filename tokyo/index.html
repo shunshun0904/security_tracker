@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>東京走査</title>
+<meta name="claude:search" content="東京23区の実在の街を3Dで走査し、攻撃に使われたと報告されたIPのうち、都内のものを知らせる監視画面。約70秒の映像を見たあと、街を自由に動かしながら、IPの一覧を種類・場所・事業者で絞り込んで調べられる。手元の検知ログを、ページの中だけで照合する機能もある。黒地に白い線と橙の、SFの作戦説明画面のような見た目。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body data-mode="load">
+<div id="stage"><canvas id="view" tabindex="0" role="img" aria-label="東京23区の3D地図。内容は、一覧と同じです。矢印キーで移動、プラスとマイナスで拡大と縮小ができます。"></canvas>
+  <p id="caption" aria-live="polite"></p>
+  <div id="places" role="group" aria-label="見る場所"></div>
+  <div id="turns" role="group" aria-label="視点の操作"><button id="t-left" title="左に回す" aria-label="左に回す"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 4v5h5M5.6 9A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="t-right" title="右に回す" aria-label="右に回す"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19 4v5h-5M18.4 9A8 8 0 1 0 20 13" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="t-in" title="近づく" aria-label="近づく"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><button id="t-out" title="遠ざかる" aria-label="遠ざかる"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+</div>
+
+<section id="poster">
+  <div>
+    <h1>東京走査</h1>
+    <p id="lead">攻撃に使われたと報告されたIPを、都内で探す。</p>
+    <p id="load"><progress id="bar" max="1" value="0" aria-label="読み込みの進み具合"></progress><span id="step">準備しています</span></p>
+    <div id="start" hidden>
+      <button id="play" class="main">映像で報告を聞く</button>
+      <button id="mute-play">音なしで見る</button>
+      <button id="skip">一覧を見る</button>
+      <p class="small">映像は約70秒。声と音楽が流れます。</p>
+    </div>
+  </div>
+  <p id="poster-note" class="small"></p>
+</section>
+
+<div id="film-bar" hidden>
+  <button id="pause" aria-label="一時停止">止める</button>
+  <input id="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="映像の位置">
+  <span id="time">0:00</span>
+  <button id="sound" aria-pressed="true">音あり</button>
+  <button id="full">全画面</button>
+  <button id="to-list" class="main">一覧へ</button>
+</div>
+
+<main id="panel" hidden>
+  <header>
+    <h2>東京走査</h2>
+    <div><button id="again">映像を見る</button><button id="hear">報告を聞く</button><button id="info">データについて</button></div>
+  </header>
+  <div id="tabs" role="tablist"><button role="tab" id="tab-list" aria-controls="list-view" aria-selected="true">公開リスト</button><button role="tab" id="tab-log" aria-controls="log-view" aria-selected="false">あなたのログ</button></div>
+  <section id="list-view" role="tabpanel" aria-labelledby="tab-list">
+    <p id="mock" hidden>見本データ。IPは説明用で、実在しません。</p>
+    <div id="levels" role="group" aria-label="段階で絞り込む"></div>
+    <p id="rule" class="small" hidden></p>
+    <div id="points" role="group" aria-labelledby="points-h"><h3 id="points-h">まず見るもの</h3><div></div></div>
+    <input id="q" type="search" placeholder="IP、事業者、区で探す" aria-label="IP、事業者、区で探す" autocomplete="off">
+    <details id="finder"><summary>種類・場所・事業者で絞り込む</summary>
+      <div id="filters">
+        <label>種類<select id="f-kind"></select></label>
+        <label>場所<select id="f-ward"></select></label>
+        <label>事業者<select id="f-op"></select></label>
+      </div>
+    </details>
+    <div id="found"><p id="count" class="small" aria-live="polite"></p><button id="clear" hidden>条件を消す</button></div>
+    <ol id="ips"></ol>
+    <button id="more" hidden>続きを表示</button>
+  </section>
+  <section id="log-view" role="tabpanel" aria-labelledby="tab-log" hidden>
+    <div id="log-in">
+      <h3>あなたのログを調べる</h3>
+      <p>部署の検知ログやアクセス記録を読み込むと、公開リストと照合し、総当たりや侵入の疑いを探します。</p>
+      <label id="drop"><input id="file" type="file" multiple accept=".csv,.tsv,.txt,.log,.json,.jsonl,.ndjson,text/*"><b>ファイルを選ぶ</b><span>ここに置くこともできます</span></label>
+      <p class="small">読める形：見出し付きのCSV・TSV、JSON、sshdのログ、Webサーバーのアクセスログ。文字コードは自動で判別します。</p>
+      <p class="keep">ログは、この画面の中だけで処理します。どこにも送らず、保存もしません。ページを閉じると消えます。</p>
+      <button id="demo">見本のログで試す</button>
+      <p id="log-step" role="status"></p>
+    </div>
+    <div id="log-out" hidden>
+      <div id="log-sum"></div>
+      <div id="log-tabs" role="group" aria-label="結果の見方"></div>
+      <ol id="log-rows"></ol>
+      <button id="log-more" hidden>続きを表示</button>
+      <details id="log-rule"><summary>判定の条件と、列の割り当てを変える</summary>
+        <div id="rules"></div><div id="cols"></div>
+      </details>
+      <div class="row"><button id="log-copy">結果をコピー</button><button id="log-new">別のログを読む</button></div>
+    </div>
+  </section>
+</main>
+
+<aside id="detail" hidden aria-label="選んだIP"></aside>
+
+<dialog id="about" aria-labelledby="about-h"><form method="dialog"><h2 id="about-h">データについて</h2><button aria-label="閉じる">閉じる</button></form><div id="about-body"></div></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>

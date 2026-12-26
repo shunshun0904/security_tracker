@@ -47,3 +47,75 @@ https://claude.ai/artifact/P2KQxW6tam1XH35VMbdGhD
 1. `incidents.json` に1行1件で追加・修正します（項目は既存の事例と同じ形）。
 2. `python3 tools/check_incidents.py incidents.json` で検査します。
 3. アーティファクトを公開し直します。
+
+# 東京走査
+
+実在の東京23区を3Dで走査し、「攻撃に使われた」と報告されたIPのうち、都内に割り当てられたものを知らせるページです（`tokyo/`）。約70秒の映像でAIが報告し、そのあとは街を自由に動かしながら、IPを1件ずつ調べられます。
+
+## できること
+
+- **公開リストの一覧**：公開されている攻撃報告のリストから都内のIPを取り出し、確認したほうがよい順に並べます。最初に調べるものを「まず見るもの」にまとめ、種類・場所・事業者でも絞り込めます。
+- **あなたのログの照合**：手元の検知ログ（CSV・TSV・JSON・sshd・Webサーバーのアクセスログ）を選ぶと、公開リストとの一致、総当たり、失敗が続いたあとのログイン成功などを探します。計算はブラウザの中だけで行い、ログはどこにも送らず、保存もしません。
+- **AIの声**：報告と、ログを照合した結果を読み上げます。
+
+## 決めていること
+
+- 一覧にあるIPには接続しません。名前引きや、開いている入口の調査もしません。公開されたリストを読むだけです。
+- 載っているIPは「攻撃に使われたと報告されたもの」で、攻撃した人とは限りません。
+- 所在地は、回線の割り当てからの推定です。都内のIPの約9割は事業者の代表地点に登録されているため、区を「不明」とし、街の上ではなく海の上に、事業者ごとに並べます。持ち主や建物は分かりません。
+- 実在のIPの一覧（`detections.json`、`listed.json`）は、このリポジトリに入れません。ない場合、ページは説明用のIPだけで作った見本（`sample.json`）を表示します。
+
+| 段階 | 条件 |
+|---|---|
+| 要確認 | 3つ以上の組織のリストに載っている。2つの組織のリストに載っていて、リストの取得前24時間以内に観測された。または、マルウェアの指令サーバーとして載っている |
+| 注意 | 2つの組織のリストに載っているが、24時間以内の観測は見当たらない。または、1つの組織のリストで、2種類以上の攻撃か、長期間の大量攻撃が記録されている |
+| 保留 | 1つの組織のリストに、1種類だけ載っている |
+
+## 動かし方
+
+```bash
+python3 -m http.server 8000 --directory tokyo
+```
+
+`http://localhost:8000/` を開きます（three.js を jsDelivr から読み込みます）。
+
+都内のIPを取り直すときは、npm の `@ip-location-db/dbip-city-mmdb` と `@ip-location-db/asn-mmdb` の中身を `GEO` に置いて実行します。結果は `tokyo/data/` に書き出されます。
+
+```bash
+python tools/collect_detections.py find --lists LISTS --geo GEO --fetch
+```
+
+## ファイル
+
+| ファイル | 内容 |
+|---|---|
+| `tokyo/index.html` `style.css` `main.js` | ページの構成と進行 |
+| `tokyo/film.js` `script.json` `words.js` | 映像（126 BPM・148拍に合わせた場面、台詞、台詞に入れる数字） |
+| `tokyo/monitor.js` | 映像のあとの、街を見て回る画面 |
+| `tokyo/logs.js` | ログの読み取りと判定 |
+| `tokyo/stage.js` `scene.js` `city.js` `sets.js` `intel.js` | 3Dの街、地下街、IPの輪の描画（three.js） |
+| `tokyo/data/` | 建物・地下街・鉄道・道路・標高を詰め直したデータと、見本のIP |
+| `tools/tokyo_buildings.py` `tokyo_map.py` `pack_tokyo.py` | 街のデータを作る |
+| `tools/collect_detections.py` | 公開リストを読み、都内のIPを取り出す |
+| `tools/make_voice.py` `make_sound.py` | AIの声、音楽と効果音を作る（音の出力 `tokyo/audio/` はリポジトリに入れない） |
+| `tools/render_film.mjs` | 映像をMP4に書き出す（IPの末尾は伏せる） |
+| `tools/build_fonts.py` | 使う文字だけのフォントを作る |
+| `tools/test_logs.mjs` `test_collect_detections.py` | テスト |
+
+```bash
+node --test tools/test_logs.mjs
+```
+
+```bash
+python -m unittest tools/test_collect_detections.py
+```
+
+## 出典
+
+- 建物・地下街：3D都市モデル [PLATEAU](https://www.mlit.go.jp/plateau/)（国土交通省）を加工して作成
+- 鉄道・駅別乗降客数・行政区域：[国土数値情報](https://nlftp.mlit.go.jp/ksj/)（国土交通省）を加工して作成
+- 道路・水面・標高：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（ベクトルタイル、標高タイル（基盤地図情報数値標高モデル））を加工して作成
+- IPの所在地と回線の事業者：[IP Geolocation by DB-IP](https://db-ip.com)、[RouteViews](https://www.routeviews.org/)、[NRO](https://www.nro.net/)（いずれも CC BY 4.0）
+- 攻撃の報告：[blocklist.de](https://www.blocklist.de/)、[DataPlane.org](https://dataplane.org/)（非商用の利用に限られ、許可のない再配布はできない）、[CINS Army](https://cinsscore.com/)、[Feodo Tracker](https://feodotracker.abuse.ch/)（CC0）
+- フォント：M PLUS 1 Code、Zen Kaku Gothic New、Shippori Mincho B1、Martian Mono（SIL Open Font License 1.1、`tokyo/fonts/OFL.txt`）
+- 声：Qwen3-TTS で合成した架空の声。実在の人の声ではありません

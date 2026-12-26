@@ -1,0 +1,165 @@
+@font-face{font-family:TSGothic;font-weight:400;font-display:swap;src:url(fonts/gothic-400.woff2)}
+@font-face{font-family:TSGothic;font-weight:700;font-display:swap;src:url(fonts/gothic-700.woff2)}
+@font-face{font-family:TSCode;font-weight:500;font-display:swap;src:url(fonts/code-500.woff2)}
+@font-face{font-family:TSCode;font-weight:700;font-display:swap;src:url(fonts/code-700.woff2)}
+@font-face{font-family:TSMono;font-weight:500;font-display:swap;src:url(fonts/mono-500.woff2)}
+@font-face{font-family:TSMono;font-weight:700;font-display:swap;src:url(fonts/mono-700.woff2)}
+@font-face{font-family:TSMincho;font-weight:800;font-display:swap;src:url(fonts/mincho-800.woff2)}
+:root{color-scheme:dark;--night:#05070b;--deep:#0b0f16;--ink:#e6e1d5;--ash:#aba699;--ember:#ff8a1f;--ice:#8fc7e8;--line:#e6e1d533;--ui:TSGothic,"Hiragino Sans","Noto Sans JP",sans-serif;--num:TSMono,ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:46svh}
+body{margin:0;background:var(--night);color:var(--ink);font:400 16px/1.65 var(--ui);overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}
+ol,ul{list-style:none}
+a{color:var(--ice)}
+button,input,select,summary{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:#0b0f16d9;border-radius:2px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--ink)}
+button.main{background:var(--ember);border-color:var(--ember);color:#140a02;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+input[type=search],input[type=number],select{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:2px;background:var(--deep);font-size:16px}
+.small{font-size:14px;color:var(--ash);line-height:1.6}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+
+/* 街 */
+#stage{position:fixed;inset:0;background:var(--night)}
+#view{display:block;width:100%;height:100%;outline-offset:-3px}
+body[data-mode=monitor] #view{touch-action:none;cursor:grab}
+#caption,#places,#turns{display:none}
+body[data-mode=monitor] #caption:not(:empty){display:block;position:absolute;left:calc(50% + var(--side,0px)/2);bottom:24px;transform:translateX(-50%);max-width:min(92% - var(--side,0px),44em);padding:8px 16px;background:#05070be0;font-weight:700;font-size:18px;text-align:center}
+body[data-mode=monitor] #places{display:flex;flex-wrap:wrap;gap:6px;position:absolute;top:16px;left:calc(var(--side,0px) + 16px);right:72px}
+body[data-mode=monitor] #turns{display:grid;gap:6px;position:absolute;top:16px;right:16px}
+#turns button{width:44px;padding:0;display:grid;place-items:center}
+#places button{padding:0 13px;font-size:15px}
+[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#0a0c11;font-weight:700}
+
+/* はじめの画面 */
+#poster{position:fixed;inset:0;display:grid;grid-template-rows:1fr auto;padding:clamp(20px,5vw,72px);background:linear-gradient(90deg,#05070bd9,#05070b40 45%,#05070b00 70%)}
+#poster>div{align-self:center;max-width:640px}
+h1{display:inline-block;font:800 clamp(56px,10vw,128px)/1.18 TSMincho,"Hiragino Mincho ProN","Noto Serif JP",serif;background:var(--ink);color:#0a0c11;padding:.04em .2em .1em;margin-left:-.02em}
+#lead{margin:22px 0 26px;font-size:clamp(19px,2.2vw,26px);line-height:1.6;font-weight:700;text-wrap:pretty}
+#lead span{display:inline-block;word-break:auto-phrase}
+#load{display:grid;gap:8px;max-width:420px;color:var(--ash);font-size:15px}
+progress{appearance:none;width:100%;height:4px;border:0;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--ember)}
+progress::-moz-progress-bar{background:var(--ember)}
+#start{display:flex;flex-wrap:wrap;gap:10px}
+#start .main{font-size:18px;min-height:54px;padding:0 24px}
+#start button{min-height:54px}
+#start p{flex-basis:100%}
+
+/* 映像の操作 */
+#film-bar{position:fixed;inset:auto 0 0;display:flex;align-items:center;gap:10px;padding:34px 16px 10px;background:linear-gradient(#05070b00,#05070bf0 55%);transition:opacity .25s}
+#film-bar.idle{opacity:0}
+#film-bar:focus-within{opacity:1}
+#seek{flex:1;height:44px;accent-color:var(--ember)}
+#time{font:500 14px var(--num);color:var(--ash);width:3.2em}
+
+/* 一覧 */
+#panel{position:fixed;inset:0 auto 0 0;width:clamp(350px,30vw,440px);display:flex;flex-direction:column;background:#05070bf2;border-right:1px solid var(--line);overflow:hidden}
+#panel>header{padding:16px 18px 10px;display:grid;gap:10px}
+#panel h2{font:800 26px/1.2 TSMincho,"Hiragino Mincho ProN",serif}
+#panel>header div{display:flex;gap:6px}
+#panel>header button{flex:1 1 auto;padding:0 8px;font-size:14px}
+#tabs{display:grid;grid-template-columns:1fr 1fr;padding:0 18px;border-bottom:1px solid var(--line)}
+#tabs button{border:0;background:none;color:var(--ash);font-weight:700;box-shadow:inset 0 -3px transparent}
+#tabs [aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--ember)}
+[role=tabpanel]{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 28px;scrollbar-color:var(--line) transparent}
+#mock{margin-bottom:12px;padding:8px 12px;background:var(--ember);color:#140a02;font-weight:700}
+#levels,#log-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#levels button,#log-tabs button{display:grid;gap:0;padding:8px 4px 6px;height:auto;line-height:1.3;font-size:15px}
+#levels b,#log-tabs b{font:700 26px/1.25 var(--num)}
+#levels button:first-child b{color:var(--ember)}
+#levels button[aria-pressed=true] b{color:inherit}
+#log-tabs{margin-bottom:8px}
+#log-tabs button{font-size:13px;white-space:normal;word-break:keep-all;align-content:start}
+#log-tabs b{font-size:20px}
+#rule{margin:8px 0 0}
+#points{margin:14px 0}
+#points h3{font-size:14px;font-weight:400;color:var(--ash)}
+#points button{display:grid;grid-template-columns:2em minmax(0,1fr);gap:0 12px;align-items:center;width:100%;height:auto;min-height:52px;padding:6px 8px 6px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;line-height:1.4;font-size:15px;white-space:normal}
+#points button:last-child{border-bottom:1px solid var(--line)}
+#points button:hover{background:#e6e1d512}
+#points b{font:700 20px/1 var(--num);color:var(--ember);text-align:right}
+#points small{display:block;font-size:13px;color:var(--ash);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#points button[aria-pressed=true]{background:var(--ink);color:#0a0c11}
+#points [aria-pressed=true] :is(b,small){color:inherit}
+#filters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-bottom:10px}
+#filters label{font-size:14px;color:var(--ash)}
+#filters select{color:var(--ink)}
+#found{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+#clear{padding:0 12px;font-size:14px}
+#ips li,#log-rows li{border-top:1px solid var(--line)}
+#ips button,#log-rows button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;height:auto;padding:10px 8px 10px 12px;border:0;border-left:4px solid var(--c,transparent);background:none;text-align:left;white-space:normal;line-height:1.5}
+#ips button:hover,#log-rows button:hover{background:#e6e1d512}
+#ips [aria-current=true],#log-rows [aria-current=true]{background:#e6e1d522}
+#ips b,#log-rows b{font:700 16px/1.6 var(--num);overflow-wrap:anywhere}
+#ips i,#log-rows i{font-style:normal;font-size:14px;color:var(--ash)}
+#ips .why,#log-rows .why{grid-column:1/-1;color:var(--ink)}
+#ips .all,#log-rows .all{grid-column:1/-1}
+#log-rows .name{font-family:var(--ui)}
+#more,#log-more{width:100%;margin-top:12px}
+
+/* 選んだIP */
+#detail{position:fixed;top:16px;right:76px;width:min(380px,calc(100vw - 32px));max-height:calc(100svh - 120px);overflow:auto;padding:16px 18px 18px;background:#070a10;border:1px solid var(--line);border-top:4px solid var(--c,var(--ember))}
+#detail h3{font:700 22px/1.4 var(--num);overflow-wrap:anywhere;padding-right:76px}
+#detail .x{position:absolute;top:8px;right:8px;padding:0 12px;font-size:14px}
+#detail .lv{font-weight:700;color:var(--c)}
+#detail dl{display:grid;grid-template-columns:6.2em minmax(0,1fr);gap:9px 10px;margin:14px 0;font-size:15px;line-height:1.55}
+#detail dt{color:var(--ash);font-size:14px}
+#detail dd small{display:block;color:var(--ash);font-size:14px}
+#detail ul{display:grid;gap:7px;margin:4px 0 16px;font-size:15px;line-height:1.6}
+#detail li{padding-left:1em;text-indent:-1em}
+#detail li::before{content:"・"}
+#detail .row{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:10px 18px 14px;background:#070a10;border-top:1px solid var(--line)}
+
+/* ログ */
+#log-view h3{font-size:19px}
+#log-in{display:grid;gap:12px;justify-items:start}
+#drop{display:grid;justify-items:center;gap:2px;width:100%;padding:26px 12px;border:2px dashed var(--ash);cursor:pointer;text-align:center}
+#drop:hover,#drop.on{border-color:var(--ember);background:#ff8a1f1a}
+#drop:focus-within{outline:3px solid var(--ice);outline-offset:2px}
+#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#drop b{font-size:18px}
+.keep{padding:10px 12px;background:#8fc7e81f;border-left:4px solid var(--ice);font-size:15px;line-height:1.6}
+#log-sum{display:grid;gap:6px;margin-bottom:12px}
+#log-sum h3{font-size:20px;line-height:1.45}
+#log-rule{margin:16px 0;border-block:1px solid var(--line)}
+#finder summary{font-size:15px;color:var(--ash)}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+summary::before{content:"＋";width:1.4em}
+[open]>summary::before{content:"－"}
+#rules,#cols{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:10px;padding-bottom:14px;font-size:14px;color:var(--ash)}
+#rules :is(input),#cols select{color:var(--ink)}
+#cols p{grid-column:1/-1}
+
+dialog{width:min(760px,calc(100vw - 24px));max-height:86svh;padding:0;border:1px solid var(--line);background:var(--deep);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#05070bcc}
+dialog form{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;background:var(--deep);border-bottom:1px solid var(--line)}
+dialog h2{font-size:22px}
+#about-body{padding:6px 20px 24px}
+#about-body h3{font-size:18px;margin:20px 0 6px}
+#about-body p,#about-body li{max-width:44em;font-size:15px}
+#about-body li{padding:6px 0;border-top:1px solid var(--line)}
+
+@media(max-width:899px){
+  body[data-mode=monitor] #stage{position:sticky;top:0;height:46svh;z-index:2;border-bottom:1px solid var(--line)}
+  body[data-mode=monitor] #caption:not(:empty){bottom:8px;font-size:15px;padding:5px 10px;width:max-content}
+  body[data-mode=monitor] #places{top:8px;left:8px;right:60px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #places button{flex:none}
+  body[data-mode=monitor] #turns{top:8px;right:8px}
+  #panel{position:static;width:auto;overflow:visible;border:0;min-height:60svh}
+  [role=tabpanel]{overflow:visible;padding-inline:16px}
+  #panel>header{padding:14px 16px 8px}
+  #tabs{padding:0 16px}
+  #detail{inset:auto 0 0 0;width:auto;max-height:62svh;z-index:3;border-width:4px 0 0}
+  #poster{background:linear-gradient(#05070b00 30%,#05070be6 62%)}
+  #poster>div{align-self:end;padding-bottom:20px}
+  #film-bar{flex-wrap:wrap;padding-inline:12px}
+  #film-bar button{padding:0 12px}
+  #seek{flex:1 0 60%}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
