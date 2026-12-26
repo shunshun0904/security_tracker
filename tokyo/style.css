@@ -26,6 +26,8 @@ input[type=search],input[type=number],select{width:100%;min-height:44px;padding:
 /* 街 */
 #stage{position:fixed;inset:0;background:var(--night)}
 #view{display:block;width:100%;height:100%;outline-offset:-3px}
+#words{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#words[hidden]{display:none}
 body[data-mode=monitor] #view{touch-action:none;cursor:grab}
 #caption,#places,#turns{display:none}
 body[data-mode=monitor] #caption:not(:empty){display:block;position:absolute;left:calc(50% + var(--side,0px)/2);bottom:24px;transform:translateX(-50%);max-width:min(92% - var(--side,0px),44em);padding:8px 16px;background:#05070be0;font-weight:700;font-size:18px;text-align:center}

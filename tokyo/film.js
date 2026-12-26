@@ -35,7 +35,7 @@ const PLACES = [['東京駅', 0, 0, 60], ['新宿駅', -6090, -870, 60], ['渋�
 
 export class Film {
   constructor({ city, intel, over, script, scenes, R, state, hud, cam, mask }) {
-    Object.assign(this, { city, intel, over, script, scenes, R, state, hud, cam, mask, g: hud.getContext('2d'), calm: false, hudOn: true });
+    Object.assign(this, { city, intel, over, script, scenes, R, state, hud, cam, mask, g: hud.getContext('2d'), calm: false, hudOn: true, flat: false });
     this.B = 60 / script.bpm; this.dur = script.beats * this.B; this.lines = script.lines; this.v = new THREE.Vector3(); this.boxes = []; this.lim = [150, 170];
     this.hero = intel.hero; const s = this.hero.site, plain = intel.byKind.filter(([k]) => !['scan', 'strong'].includes(intel.kinds[k][0])); this.kinds = (plain.length ? plain : intel.byKind).slice(0, 4); // 「種類の記載なし」は一覧の表にだけ出す
     this.spots = PLACES.map(([n, x, z, up]) => [n, x, city.ground(x, z) + up, z]).concat(city.t.rows.filter(r => r[6] === '東京スカイツリー').map(r => [r[6], r[1] + 34, r[4] + r[5], r[3] + 34]));
@@ -116,7 +116,8 @@ export class Film {
     state.commit(); if (scene === 'city') ud.lod(cam, R.h); this.cur = scene; if (this.hudOn) this.draw();
   }
   kick(b) { let k = 0; for (const [at, a] of [[16, 0.6], [48, 0.6], [51, 0.4], [54, 0.4], [57, 0.4], [72, 1.4], [118, 1]]) k = Math.max(k, a * hit(b, at, 0.8)); return k; }
-  render() { this.R.hudTex.needsUpdate = true; this.R.post.uHud.value = this.hudOn ? 1 : 0; this.R.render(this.scenes[this.cur], this.cam); }
+  /* flat：文字の層を3Dの絵に焼き込まず、その上に重ねる。3Dが粗い端末でも、文字は読めるようにする */
+  render() { const { R, hud, flat } = this; hud.hidden = !(flat && this.hudOn); if (!flat) R.hudTex.needsUpdate = true; R.post.uHud.value = this.hudOn && !flat ? 1 : 0; R.render(this.scenes[this.cur], this.cam); }
 
   /* ---- 画面表示 ---- */
   proj(x, y, z) { const v = this.v.set(x, y, z).project(this.cam); return v.z > 1 || v.z < -1 ? null : [(v.x * 0.5 + 0.5) * this.W, (0.5 - v.y * 0.5) * this.H]; }

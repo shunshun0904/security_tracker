@@ -1,6 +1,6 @@
 // 画面の進行：読み込み → 映像 → 監視画面。
 // 読み込んだログは、このページの中だけで計算する。送らない。保存もしない。
-import { createStage } from './stage.js';
+import { createStage, LEVELS } from './stage.js';
 import { describe, LEVEL } from './intel.js';
 import { jst, num } from './film.js';
 import { Reader, RULES, COLS, LIMIT, SERVICE, catalog, decode, demo, inner, table } from './logs.js';
@@ -13,15 +13,24 @@ const COLOR = ['#aba699', '#e6e1d5', '#ff8a1f'], RULE = ['1つの組織のリス
 let S = null, mon = null, D = null, IPS = [], mode = 'load', raf = 0, last = 0, at = 0, playing = false, sound = true, tune = null, voice = null, spoken = 0;
 
 /* ---------- 大きさと速さ ---------- */
-const FINE = [[1, 1.5], [0.8, 2.2], [0.62, 3.2], [0.48, 5]]; let fine = 0, times = [];
+let fine = 0, top = 0, times = [], drew = false; // fine: いまの画質の段（0がいちばん細かい）　top: これより細かくすると遅いと分かった段
+const size = q => { const c = $('view'), d = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth * d, h = c.clientHeight * d; if (w && h) S.resize(Math.round(w * q), Math.round(h * q), Math.round(w), Math.round(h)); return w && h; };
 function fit() {
-  if (!S) return; const c = $('view'), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; const d = Math.min(devicePixelRatio || 1, 2), q = FINE[fine][0]; S.resize(Math.round(w * d * q), Math.round(h * d * q), Math.round(w * d), Math.round(h * d));
+  if (!S || !size(LEVELS[fine][0])) return;
   frame(); if (mode === 'poster') poster(); else if (mode === 'film' && !playing) still();
 }
 /* 一覧と詳細に隠れていない部分の真ん中に、見ているものが来るようにする */
 function frame() { if (!mon) return; const w = $('view').clientWidth, wide = innerWidth >= 900, of = id => wide && !$(id).hidden ? $(id).getBoundingClientRect().width / w : 0; mon.inset = mode === 'poster' ? (wide ? 0.30 : 0) : of('panel') - of('detail') * 1.15; $('stage').style.setProperty('--side', wide && !$('panel').hidden ? $('panel').offsetWidth + 'px' : '0px'); hidden(); mon.touch(); }
 const hidden = () => { const c = $('view').getBoundingClientRect(), box = e => { if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const b = e.getBoundingClientRect(); return [b.left - c.left, b.top - c.top, b.right - c.left, b.bottom - c.top]; }; mon.boxes = [$('panel'), $('detail'), $('turns'), $('places'), $('caption').textContent ? $('caption') : null].map(box).filter(Boolean); };
-function gauge(dt) { if (dt > 500) return; times.push(dt); if (times.length < 24) return; const m = times.sort((a, b) => a - b)[12]; times = []; if (m > 42 && fine < 3) { fine++; S.film.fine = FINE[fine][1]; fit(); } }
+function shift(k) { const n = Math.max(0, Math.min(LEVELS.length - 1, fine + k)); if (n === fine) return; fine = n; times = []; S.level(n); mon.slow(n > 2); fit(); }
+const steps = ms => ms > 400 ? 3 : ms > 150 ? 2 : 1;
+/* 描いたコマの間隔を見て、遅ければ粗くする。遅い端末ほど早く決める。街を余裕で描けていれば、1段ずつ細かく戻す */
+function gauge(dt) { times.push(dt); const n = times.length; if (n < 4 || n < 24 && times.reduce((a, b) => a + b) < 1500) return; const m = times.sort((a, b) => a - b)[n >> 1]; times = []; if (m > 42) { shift(steps(m)); top = fine; } else if (m < 20 && n > 23 && fine > top && S.film.cur === 'city') shift(-1); }
+/* はじめに1コマの時間を測り、合う画質から始める。1枚目は準備の時間を含むので数えない。たまたま遅いこともあるので、2回の速いほうを採る */
+async function measure() {
+  const gl = S.R.r.getContext(), px = new Uint8Array(4), once = () => { const t = performance.now(); poster(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; }, best = () => Math.min(once(), once());
+  if (!size(0.27)) return; once(); await pause(); if (best() > 120) shift(4); else fit(); for (let c; fine < LEVELS.length - 1 && (c = best()) > 60; await pause()) shift(steps(c));
+}
 
 /* ---------- 進行 ---------- */
 function setMode(m) { mode = m; document.body.dataset.mode = m; $('poster').hidden = m !== 'poster' && m !== 'load'; $('film-bar').hidden = m !== 'film'; $('panel').hidden = m !== 'monitor'; if (m !== 'monitor') $('detail').hidden = true; fit(); }
@@ -29,9 +38,9 @@ const poster = () => { mon.bare = true; mon.enter(innerWidth < 900 ? 'tall' : 'f
 const still = () => { S.film.seek(at); S.film.render(); clockText(); caption(); };
 const clockText = () => { const s = Math.floor(at); $('time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (document.activeElement !== $('seek') || playing) $('seek').value = at; };
 function loop(now) {
-  raf = requestAnimationFrame(loop); const dt = Math.min(1000, now - last); last = now;
-  if (mode === 'film' && playing) { if (tune && !tune.paused) { const t = tune.currentTime; at = t > at && t - at < 0.25 ? Math.max(at + dt / 1000 * 0.5, t) : Math.abs(t - at) < 0.12 ? at + dt / 1000 * 0.5 : t; } else at += dt / 1000; if (at >= S.film.dur || tune?.ended) return finish(); S.film.seek(at); S.film.render(); clockText(); caption(); gauge(dt); }
-  else if (mode === 'monitor' && mon.frame(now, dt)) { if (mon.trip) gauge(dt); }
+  raf = requestAnimationFrame(loop); const dt = Math.min(1000, now - last); last = now; if (drew) gauge(dt); drew = false;
+  if (mode === 'film' && playing) { if (tune && !tune.paused) { const t = tune.currentTime; at = t > at && t - at < 0.25 ? Math.max(at + dt / 1000 * 0.5, t) : Math.abs(t - at) < 0.12 ? at + dt / 1000 * 0.5 : t; } else at += dt / 1000; if (at >= S.film.dur || tune?.ended) return finish(); S.film.seek(at); S.film.render(); clockText(); caption(); drew = true; }
+  else if (mode === 'monitor') drew = mon.frame(now, dt);
 }
 const run = on => { cancelAnimationFrame(raf); if (on) { last = performance.now(); raf = requestAnimationFrame(loop); } };
 let said = ''; const caption = () => { const b = at / S.film.B, L = S.script.lines, k = L.findIndex((l, j) => b >= l.beat && b < (L[j + 1]?.beat ?? 999)), s = k < 0 ? '' : L[k].text; if (s !== said) $('caption').textContent = said = s; }; // 映像の字幕は画面の中に描く。ここは読み上げ用
@@ -133,7 +142,7 @@ const report = () => { const r = log.res; return [`ログの照合結果（${num
 /* ---------- 説明 ---------- */
 function about() {
   const link = (h, s) => el('a', { href: h, target: '_blank', rel: 'noopener', textContent: s }), p = (...s) => el('p', {}, ...s), h = s => el('h3', { textContent: s });
-  $('about-body').replaceChildren(h('分かること、分からないこと'), p('ここに出るのは、攻撃に使われたと、世界で報告されたIPです。攻撃した人とは限りません。機器が乗っ取られて、使われていることもあります。'), p('所在地は、回線の割り当てからの推定です。都内のIPの約9割は、事業者の代表地点に登録されていて、区まで絞れません。その分は、事業者ごとに海の上へ並べています。持ち主や建物は、分かりません。'), p(`日本のIPv4アドレスの約${Math.round(D.total / D.japan * 10)}割は、この所在地の表では東京に登録されています。東京の件数が多いのは主にそのためで、東京がとくに危険という意味ではありません。`), p('このページが、一覧にあるIPへ接続することはありません。公開されたリストを読んだだけです。'),
+  $('about-body').replaceChildren(h('分かること、分からないこと'), p('ここに出るのは、攻撃に使われたと、世界で報告されたIPです。攻撃した人とは限りません。機器が乗っ取られて、使われていることもあります。'), p(`所在地は、回線の割り当てからの推定です。都内に割り当てられたIPの約9割は、事業者の代表地点に登録されていて、区まで絞れません。この一覧では、${num(IPS.length)}件のうち${num(IPS.filter(r => r.ward < 0).length)}件がそうです。その分は、事業者ごとに海の上へ並べています。持ち主や建物は、分かりません。`), p(`日本のIPv4アドレスの約${Math.round(D.total / D.japan * 10)}割は、この所在地の表では東京に登録されています。東京の件数が多いのは主にそのためで、東京がとくに危険という意味ではありません。`), p('このページが、一覧にあるIPへ接続することはありません。公開されたリストを読んだだけです。'),
     h('段階の決め方'), el('ul', {}, ...[2, 1, 0].map(k => el('li', { textContent: LEVEL[k] + '：' + RULE[k] }))),
     h('公開リスト'), el('ul', {}, ...D.sources.map(s => el('li', {}, link(s.site, s.name), `　${s.about}。`, note((s.at ? `${jst(s.at)} 取得。世界で${num(s.n)}件、都内で${num(s.tokyo)}件。` + (s.n ? '' : s.empty ? s.empty + '。' : '') : '今回は取得できませんでした。') + (s.terms ? s.terms + '。' : ''))))),
     h('所在地と事業者'), p(link(D.geo.url, 'IP Geolocation by DB-IP'), `（${D.geo.name}、${D.geo.date}版、${D.geo.licence}）。事業者の名前は、`, link('https://www.routeviews.org/', 'RouteViews'), '、', link('https://www.nro.net/', 'NRO'), `、DB-IP の表（${D.asn.date}版、${D.asn.licence}）。`),
@@ -161,12 +170,12 @@ const sounds = async () => { const blob = async p => { const r = await fetch(p);
 const HERE = { load(s, k) { $('step').textContent = s; $('bar').value = k ?? 0; } };
 try {
   if (!document.createElement('canvas').getContext('webgl2')) throw new Error('この端末では、3Dの表示（WebGL2）を使えません。');
-  S = await createStage($('view'), HERE.load); D = S.intel; IPS = S.intel.ips; S.film.calm = calm; const { Monitor, PLACES } = await import('./monitor.js'); mon = new Monitor(S, $('view'), calm); PLACE(PLACES); await sounds();
+  S = await createStage($('view'), HERE.load); D = S.intel; IPS = S.intel.ips; S.film.calm = calm; const { Monitor, PLACES } = await import('./monitor.js'); mon = new Monitor(S, $('view'), calm); PLACE(PLACES); S.hud.id = 'words'; S.hud.setAttribute('aria-hidden', 'true'); $('view').after(S.hud); await sounds(); HERE.load('画質を合わせています', 1); await pause(); await measure();
 } catch (e) { // 3Dを出せなくても、一覧とログの照合は使えるようにする
   console.error(e); S = mon = null; $('stage').hidden = true; try { D = await get('data/detections.json').catch(() => get('data/sample.json')); IPS = describe(D); $('step').textContent = '3Dの街を表示できません。一覧とログの照合は使えます。（' + e.message + '）'; $('bar').hidden = true; $('play').hidden = $('mute-play').hidden = $('again').hidden = $('hear').hidden = true; $('start').querySelector('p').hidden = true; $('skip').className = 'main'; } catch (x) { $('step').textContent = 'データを読み込めませんでした。時間をおいて、開き直してください。（' + x.message + '）'; }
 }
 if (D) {
-  build(); wire(); const n = IPS.length, k = IPS.filter(r => r.lv === 2).length; $('lead').replaceChildren(...(n ? [`攻撃に使われたと報告されたIPが、都内で${num(n)}件。`, `確認してほしいものは、${num(k)}件。`] : ['都内で、攻撃に使われたと報告されたIPは見つかりませんでした。']).map(s => el('span', { textContent: s }))); $('poster-note').textContent = (D.sample ? '見本データ。IPは説明用で、実在しません。　' : `${jst(D.asOf)} に取得した公開リストと、国の3D都市モデルで作成。　`) + '声はAIで合成しています。'; if (S) $('load').hidden = true; $('start').hidden = false; setMode('poster'); if (S) new ResizeObserver(fit).observe($('stage'));
+  build(); wire(); const n = IPS.length, k = IPS.filter(r => r.lv === 2).length; $('lead').replaceChildren(...(n ? [`攻撃に使われたと報告されたIPが、都内で${num(n)}件。`, `確認してほしいものは、${num(k)}件。`] : ['都内で、攻撃に使われたと報告されたIPは見つかりませんでした。']).map(s => el('span', { textContent: s }))); $('poster-note').textContent = (D.sample ? '見本データ。IPは説明用で、実在しません。　' : `${jst(D.asOf)} に取得した公開リストと、国の3D都市モデルで作成。　`) + '声はAIで合成しています。' + (fine > 2 ? '　この端末の速さに合わせて、3Dは粗く表示しています。' : ''); if (S) $('load').hidden = true; $('start').hidden = false; setMode('poster'); if (S) new ResizeObserver(fit).observe($('stage'));
   /* 新しい版に入れ替わったとき、見ていた一覧と条件を戻す。ログは残さない */
   const hot = self.claude?.hot; hot?.snapshot(() => ({ open: mode === 'monitor', lv: view.lv, pick: view.pick, q: view.q, kind: view.kind, ward: view.ward, op: view.op, sel: view.sel?.lists ? view.sel.ip : null })); hot?.ready?.(d => { if (!d?.open) return; enter(false); set({ lv: d.lv ?? null, pick: PICK.has(d.pick) ? d.pick : '', q: d.q || '', kind: d.kind || '', ward: d.ward || '', op: d.op || '' }); const r = d.sel && IPS.find(r => r.ip === d.sel); if (r) show(r); });
 }

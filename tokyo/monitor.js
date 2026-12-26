@@ -21,6 +21,8 @@ export class Monitor {
     Object.assign(this, { S, canvas, calm, sel: null, log: null, night: 0, nightTo: 0, deep: 0, deepTo: 0, pass: () => true, boxes: [], inset: 0, on: false, until: 0, seen: 0, drawn: 0, trip: null, flash: -1e9 });
     const c = this.ctl = new MapControls(S.cam, canvas); Object.assign(c, { enableDamping: !calm, dampingFactor: 0.09, zoomToCursor: true, minDistance: 160, maxDistance: 42000, maxPolarAngle: Math.PI * 0.485, enabled: false, keyPanSpeed: 30 }); c.listenToKeyEvents(canvas); c.addEventListener('change', () => this.touch(500)); c.addEventListener('start', () => { this.trip = null; });
   }
+  /* 遅い端末では、輪の光と、動かしたあとの余韻をやめる。止まっているあいだは描かない */
+  slow(on) { this.rest = on; this.ctl.enableDamping = !on && !this.calm; }
   touch(ms = 300) { const n = performance.now(); this.seen = n; this.until = Math.max(this.until, n + ms); }
   enter(place = 'core') { this.on = true; this.ctl.enabled = true; this.S.film.cur = 'city'; this.rings(); const p = VIEWS[place]; this.S.cam.up.set(0, 1, 0); this.S.cam.position.set(...p.c); this.ctl.target.set(...p.l); this.ctl.update(); this.touch(1500); }
   leave() { this.on = false; this.ctl.enabled = false; this.S.cam.clearViewOffset(); this.S.film.hudOn = true; this.S.over.rings.visible = true; if (this.log) this.log.rings.visible = false; }
@@ -51,7 +53,7 @@ export class Monitor {
   frame(now, dt) {
     if (!this.on) return false; const { S, ctl } = this, { cam, city, over, film, R, scenes } = S; if (this.trip) { const q = this.trip, t = Math.min(1, (now - q.t) / q.ms), e = ease(t); cam.position.lerpVectors(q.a, q.b, e); cam.position.y += Math.sin(Math.PI * e) * q.up; ctl.target.lerpVectors(q.p, q.q, e); if (t >= 1) this.trip = null; this.touch(300); }
     const go = (v, to) => Math.abs(to - v) < 0.004 ? to : v + (to - v) * Math.min(1, dt * 0.006); if (this.night !== this.nightTo) { this.night = this.calm ? this.nightTo : go(this.night, this.nightTo); this.touch(200); } if (this.deep !== this.deepTo) { this.deep = this.calm ? this.deepTo : go(this.deep, this.deepTo); this.touch(200); }
-    ctl.update(); /* 動きがないときは、輪の光だけを毎秒12回。しばらく触れなければ止める */ if (now > this.until && (this.calm || now - this.seen > 25000 || now - this.drawn < 80)) return false; this.drawn = now;
+    ctl.update(); /* 動きがないときは、輪の光だけを毎秒12回。しばらく触れなければ止める */ if (now > this.until && (this.calm || this.rest || now - this.seen > 25000 || now - this.drawn < 80)) return false; this.drawn = now;
     if (!this.deepTo && !this.trip) { const g = city.ground(cam.position.x, cam.position.z) + 25; if (cam.position.y < g) cam.position.y = g; }
     const P = R.post, h = Math.max(0, cam.position.y), ud = scenes.city.userData; U.uT.value = this.calm ? 0 : (now / 1000) % 1000; U.uN.value = 1; U.uO.value.set(0, 0); U.uR.value.set(9e4, 9e4, 9e4, 9e4); U.uBand.value = 700; U.uW.value.set(0, 0, -1, 0); U.uX.value = this.deep; U.uDeep.value = 90 * this.deep; U.uReal.value = this.night * 0.95 * (1 - this.deep); U.uRail.value = 0.75; U.uLine.value = this.night > 0.5 ? 1 : 0.66; U.uFace.value = 1; U.uFog.value.set(this.deep > 0.5 ? 900 : 7000 + h * 1.3, this.deep > 0.5 ? 4200 : 30000 + h * 2.6);
     Object.assign(P.uFade, { value: 1 }); P.uStatic.value = 0; P.uAb.value = 1; P.uBloom.value = 1; P.uVig.value = 0.35; const fl = this.calm ? 1 : (now - this.flash) / 160; P.uGl.value = fl < 1 ? 0.3 * (1 - fl) : 0; if (fl < 1) this.touch(60); ud.under.visible = this.deep > 0.02; ud.people.visible = this.deep < 0.5; ud.LOD.px = film.fine || 1.5;

@@ -20,12 +20,12 @@ export const U = {
   uFog: { value: new THREE.Vector2(5000, 26000) },
   uReal: { value: 0 },                                         // 1で「夜景」の見え方
   uDeep: { value: 0 },                                         // 地下の走査が届いた深さ
-  uRail: { value: 1 }, uLine: { value: 1 }, uFace: { value: 1 },
+  uRail: { value: 1 }, uLine: { value: 1 }, uFace: { value: 1 }, uPale: { value: 1 }, // uPale: 粗い画質のとき、街の線を暗くする割合
 };
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D;
-uniform float uT, uN, uPx, uBand, uX, uReal, uDeep, uRail, uLine, uFace;
+uniform float uT, uN, uPx, uBand, uX, uReal, uDeep, uRail, uLine, uFace, uPale;
 uniform vec2 uRes, uO, uFog; uniform vec4 uR, uW; uniform sampler2D uWard;
 const vec3 BONE = vec3(${BONE.map(v => v.toFixed(4))}), EMBER = vec3(${EMBER.map(v => v.toFixed(4))}), ICE = vec3(${ICE.map(v => v.toFixed(4))}), VOID = vec3(.0135, .0175, .027);
 float h1(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -98,7 +98,7 @@ void main(){
   }
   float far = mix(1., .10, smoothstep(uFog.x, uFog.y, vDist));
   if (layer < 4) { al *= 1. - .78 * uX * (1. - max(vS.r, vS.b)); if (layer == 1 && vS.r < .01) c = mix(c, vec3(1., .66, .34) * (lum * 1.7 + .05) * (.55 + .45 * h1(floor(vA / 34.) + vSeed * 91.)), uReal); else al *= 1. - .72 * uReal; } // 夜景では道路が灯りの筋になる
-  c *= far * uLine; if (uDim < 1.) al *= uDim * smoothstep(1200., 5200., vDist);
+  c *= far * uLine * uPale; if (uDim < 1.) al *= uDim * smoothstep(1200., 5200., vDist);
   o = vec4(c * al, al * .9);
 }`.replaceAll('FAR9', '8.e4');
 
@@ -148,11 +148,11 @@ void main(){
   size = smoothstep(2., 9., 1. / max(max(fb.x, fb.y), fb.z) / uPx); ln = max(max(e.x, e.y), e.z);` : ''}
   float tall = smoothstep(18., 70., h), lum = mix(.50 + .32 * seed, 1.1, tall), dimv = 1. - .85 * vS.g;
   vec3 c = roof ? vec3(.030, .035, .049) + vec3(.022, .024, .028) * tall : vec3(.017, .020, .030) + vec3(.017, .019, .025) * (.5 + .5 * n.x) + .010 * abs(n.x);
-  c += BONE * (ln * lum * size + (1. - size) * (roof ? .19 : .105) * (.55 + .9 * tall + .5 * seed)) * dimv * uLine;
+  c += BONE * (ln * lum * size + (1. - size) * (roof ? .19 : .105) * (.55 + .9 * tall + .5 * seed)) * dimv * uLine * uPale;
   if (!roof) { // 階の線と、ところどころの灯り。建物ごとに外壁の割り方が違う
     float fl = h > 45. ? 3.9 : 3.1, y = g.y / fl, fy = max(fwidth(y), 1e-5), pw = h > 45. ? 3.2 : 2.4, x = g.x / pw, fx = max(fwidth(x), 1e-5), sty = h1(seed * 97.3);
     float hl = (1. - smoothstep(0., 1.25 * fy, abs(fract(y + .5) - .5))) * smoothstep(.36, .15, fy), vl = (1. - smoothstep(0., 1.25 * fx, abs(fract(x + .5) - .5))) * smoothstep(.36, .15, fx);
-    c += BONE * (sty < .45 ? hl : sty < .7 ? vl : max(hl, vl) * .8) * (.045 + .06 * tall) * dimv * (1. + 1.2 * vS.r) * uLine;
+    c += BONE * (sty < .45 ? hl : sty < .7 ? vl : max(hl, vl) * .8) * (.045 + .06 * tall) * dimv * (1. + 1.2 * vS.r) * uLine * uPale;
     vec2 id = floor(vec2(x * 1.6, y)), q = fract(vec2(x * 1.6, y)); float kk = smoothstep(.6, .25, max(fx * 1.6, fy)), box = step(.22, q.x) * step(q.x, .78) * step(.30, q.y) * step(q.y, .76), rnd = h3(vec3(id, seed * 770.));
     c += mix(BONE, vec3(1., .74, .46), .6) * box * step(h > 30. ? .88 : .94, rnd) * kk * (.05 + .10 * h3(vec3(id.yx, 3.))) * dimv;
     if (uReal > 0.) { float on = step(.45, rnd), br = .35 + .65 * h3(vec3(id.yx, seed * 310.)); vec3 warm = mix(vec3(1., .72, .42), vec3(.78, .88, 1.), step(.7, h1(seed * 517.))); c = mix(c, vec3(.024, .030, .050) * (1. + .5 * n.x) + warm * mix(.20 + .16 * tall, box * on * br * 1.25, kk) + warm * .22 * exp(-vUp / 11.) + BONE * ln * size * .10, uReal); }
@@ -195,7 +195,7 @@ void main(){
   v.xyz *= .9985; gl_Position = projectionMatrix * v;
   float px = 7. * projectionMatrix[1][1] * uRes.y * .5 / z, size = clamp(px, 1.1 * uPx, 5. * uPx);
   float al = smoothstep(0., .12, k) * smoothstep(1., .75, k) * clamp(px / (1.6 * uPx), .22, 1.) * mix(1., .2, smoothstep(uFog.x, uFog.y, z)), f = clamp(1. - d / uBand, 0., 1.) * step(uR.w, 8.e4);
-  vec3 c = mix(BONE * .75, BONE * 1.4, f); al *= (1. - .85 * uX) * uRail; gl_PointSize = size + 1.; vC = vec4(c * al, al);
+  vec3 c = mix(BONE * .75, BONE * 1.4, f); al *= (1. - .85 * uX) * uRail * uPale * uPale; gl_PointSize = size + 1.; vC = vec4(c * al, al);
 }`;
 const DOT_FS = `precision highp float; in vec4 vC; out vec4 o; void main(){ float r = length(gl_PointCoord - .5) * 2.; o = vC * smoothstep(1., .55, r); }`;
 
@@ -217,12 +217,19 @@ export class Lines {
     }
   }
   box(x0, y0, z0, x1, y1, z1, c, o) { this.prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, c, o, 1); }
-  mesh(mat, order = 5) {
-    const g = new THREE.InstancedBufferGeometry(), buf = new THREE.InstancedInterleavedBuffer(this.d instanceof Float32Array ? this.d : new Float32Array(this.d), 16);
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    [['a', 3, 0], ['b', 3, 3], ['c', 3, 6], ['m', 4, 9], ['e', 3, 13]].forEach(([n, s, o]) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, s, o)));
-    g.instanceCount = this.n; const me = new THREE.Mesh(g, mat); me.frustumCulled = false; me.renderOrder = order; this.d = []; return me;
-  }
+  mesh(mat, order = 5) { const me = new THREE.Mesh(lineGeo(this.d instanceof Float32Array ? this.d : new Float32Array(this.d)), mat); me.frustumCulled = false; me.renderOrder = order; this.d = []; return me; }
+}
+function lineGeo(d) {
+  const g = new THREE.InstancedBufferGeometry(), buf = new THREE.InstancedInterleavedBuffer(d, 16);
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  [['a', 3, 0], ['b', 3, 3], ['c', 3, 6], ['m', 4, 9], ['e', 3, 13]].forEach(([n, s, o]) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(buf, s, o)));
+  g.instanceCount = d.length / 16; return g;
+}
+/* 粗い画質で使う、線を減らした形。join のときは、つながった線を min より長くなるまで1本にまとめる。ほかは、min より短い線を省く */
+export function fewer(g, min, join) {
+  const d = g.attributes.a.data.array, out = [], far = q => Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]); let p = null; const put = q => { if (q && far(q) > (join ? 1 : min)) for (const v of q) out.push(v); };
+  for (let i = 0; i < d.length; i += 16) { const q = d.slice(i, i + 16); if (!join) put(q); else if (p && p[3] === q[0] && p[4] === q[1] && p[5] === q[2] && p[9] === q[9] && p[11] === q[11] && far(p) < min) { p.set(q.subarray(3, 6), 3); p[14] = q[14]; } else { put(p); p = q; } }
+  put(p); return lineGeo(new Float32Array(out));
 }
 
 export const raw = (vertexShader, fragmentShader, own = {}, o = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...U, ...own }, ...o });

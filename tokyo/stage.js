@@ -8,6 +8,8 @@ import { Film, F, jst } from './film.js';
 import { facts, fill } from './words.js';
 
 const FACES = [[F.mono, 500, 'mono-500'], [F.mono, 700, 'mono-700'], [F.code, 500, 'code-500'], [F.code, 700, 'code-700'], [F.gothic, 400, 'gothic-400'], [F.gothic, 700, 'gothic-700'], [F.mincho, 800, 'mincho-800']];
+/* 画質の段。あとほど粗い：[3Dの細かさ, これより小さく見える建物は描かない（画素）, 線の明るさ, 線を減らすか]。遅い端末では、操作できる速さを優先する。粗い絵では線が太く見えるので、その分だけ暗くする */
+export const LEVELS = [[1, 1.5, 1], [0.8, 2.2, 1], [0.62, 3.2, 0.9], [0.48, 5, 0.72, 1], [0.36, 8, 0.56, 1], [0.27, 12, 0.42, 1]];
 export async function createStage(canvas, note = () => {}, { base = '', mask = false } = {}) {
   const get = async p => { const r = await fetch(base + p); if (!r.ok) throw new Error(p + ' を読み込めません（' + r.status + '）'); return r.json(); };
   const hits = fetch(base + 'data/detections.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => get('data/sample.json'));
@@ -22,5 +24,5 @@ export async function createStage(canvas, note = () => {}, { base = '', mask = f
   const scenes = { city: cs, hall: buildHall(city.malls[0], hall, fc, fg), desks: buildDesks(desks, fc, fg) }; note('輪郭を起こしています', 1); await new Promise(r => setTimeout(r)); scenes.figure = buildFigure();
   for (const k of ['lines', 'report', 'log']) script[k] = script[k].map(l => ({ ...l, text: fill(l.text, v) }));
   const film = new Film({ city, intel, over, script, scenes, R, state, hud, cam, mask });
-  return { THREE, city, intel, over, script, scenes, film, hud, R, state, cam, U, resize(w, h, hw = w, hh = h) { R.resize(w, h); U.uPx.value = Math.max(0.6, Math.min(w / 1920, h / 1080) || 1); film.size(hw, hh); } };
+  return { THREE, city, intel, over, script, scenes, film, hud, R, state, cam, U, resize(w, h, hw = w, hh = h) { R.resize(w, h); U.uPx.value = Math.max(0.6, Math.min(w / 1920, h / 1080) || 1); film.size(hw, hh); }, level(k) { const [, px, pale, few] = LEVELS[k]; film.fine = px; film.flat = k > 1; U.uPale.value = pale; cs.userData.thin(!!few); } };
 }

@@ -1,6 +1,6 @@
 // data/ の記録を読み、東京23区を three.js の形に組み立てる。
 import * as THREE from 'three';
-import { U, BONE, dim, col, Lines, lineMat, wallMat, roofMat, meshMat, groundMat, dotMat } from './scene.js';
+import { U, BONE, dim, col, Lines, lineMat, wallMat, roofMat, meshMat, groundMat, dotMat, fewer } from './scene.js';
 
 export const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 export const rng = s => { let a = Math.floor(hash(s) * 4294967296); return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -132,5 +132,7 @@ export async function buildCity(city, R, note = () => {}) {
   const LOD = { px: 1.5, cut: 1 };
   /* 見かけの大きさが px 画素に満たない建物は描かない。大きい順に並べてあるので、数を減らすだけで済む */
   const lod = (cam, h) => { const f = h / (2 * Math.tan(cam.fov * Math.PI / 360)), c = cam.position; for (const q of b.chunks) { const dx = Math.max(0, Math.abs(c.x - q.x) - 500), dz = Math.max(0, Math.abs(c.z - q.z) - 500), d = Math.hypot(dx, dz, Math.max(0, c.y - 60)), need = LOD.px * U.uPx.value * d / f * LOD.cut; let k = 0; while (k < SIZE.length && SIZE[k] < need) k++; q.walls.geometry.instanceCount = k ? q.cutW[k - 1] ?? 0 : q.nw; const n = k ? q.cutR[k - 1] ?? 0 : q.nr; q.roofs.geometry.setDrawRange(0, n); q.walls.visible = q.walls.geometry.instanceCount > 0; q.roofs.visible = n > 0; } };
-  scene.userData = { land, road, shore, border, rail, people, under, towers: t, chunks: b.chunks, count: b.count + t.list.length, lod, LOD, people1: N, upper: [land, road, shore, border, rail, people, t.faces, t.edges] }; return scene;
+  /* 遅い端末では、線を減らした形に差し替える。使うときに初めて作る */
+  const swap = [[road, 130, 1], [shore, 130, 1], [border, 130, 1], [rail, 130, 1], [t.edges, 24, 0]].map(([me, min, join]) => { const full = me.geometry; let few = null; return on => { if (on) few ||= fewer(full, min, join); for (const m of [me, ...me.children]) m.geometry = on ? few : full; }; }), thin = on => swap.forEach(f => f(on));
+  scene.userData = { land, road, shore, border, rail, people, under, towers: t, chunks: b.chunks, count: b.count + t.list.length, lod, LOD, thin, people1: N, upper: [land, road, shore, border, rail, people, t.faces, t.edges] }; return scene;
 }
