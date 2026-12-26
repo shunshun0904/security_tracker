@@ -1,0 +1,6 @@
+# 都内・世界のIPが入るファイルと、その件数を読み上げる音声。公開のリポジトリには入れない
+tokyo/data/detections.json
+tokyo/data/listed.json
+tokyo/audio/
+
+__pycache__/
